@@ -11,9 +11,8 @@ import traceback
 from rich.live import Live
 from zoneinfo import ZoneInfo
 from datetime import datetime
-from urllib.parse import urlencode
-
 from .rich_display import Display
+from urllib.parse import urlencode
 
 
 class Nexora:
@@ -1141,8 +1140,10 @@ class Nexora:
                 # Mark verification process as completed
                 order_payload['verifying'] = False
 
-                # Remove the transaction ID from the reserved transaction IDs set
-                self.reserved_transaction_ids.discard(TRF_ID)
+                # Check if this transaction was committed to this order's receipt
+                if TRF_ID and order_payload['receipt'].get('ID') != TRF_ID:
+                   # Release the reservation if verification did not commit the receipt
+                   self.reserved_transaction_ids.discard(TRF_ID)
 
 
       async def release_assets(self, ID, endpoint='/v5/p2p/order/finish'):
@@ -1447,9 +1448,9 @@ class Nexora:
                      # Skip transactions that occurred outside the permitted time range
                      continue
 
-                  # Check if any existing order has the same transaction ID
-                  if any(data['receipt'].get('ID') == TRF_ID for data in self.sell_orders.values()):
-                     # Skip processing when a matching transaction ID is found
+                  # Check if the transaction ID is already reserved or exists in an active sell order
+                  if TRF_ID in self.reserved_transaction_ids or any(data['receipt'].get('ID') == TRF_ID for data in self.sell_orders.values()):
+                     # Skip processing if a matching transaction ID is already found
                      continue
 
                   # Increment the count of valid transactions
